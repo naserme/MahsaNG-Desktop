@@ -577,7 +577,7 @@ export const AboutView: React.FC<{ announcementTxt: string; announcementHtml: st
     <div className="bg-[#2B2B2B] p-4 rounded border border-neutral-700 flex items-center gap-4">
       <Shield className="w-12 h-12 text-[#f97910]" />
       <div>
-        <h2 className="text-xl font-bold text-white">MahsaNG Desktop (v1.10.0)</h2>
+        <h2 className="text-xl font-bold text-white">MahsaNG Desktop (v1.8.5)</h2>
         <p className="text-xs text-neutral-400">
           Windows Desktop by Naser Moghbel (naserme) • Based on GFW-knocker/MahsaNG • Xray-core 26.12.15
         </p>

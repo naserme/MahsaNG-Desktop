@@ -17,6 +17,7 @@ import {
   Radar,
   RefreshCw,
   Router,
+  Search,
   Send,
   Settings,
   Shield,
@@ -41,6 +42,17 @@ import {
   WarpGeneratorView,
 } from './components/ToolsViews';
 import { AppSettings, NavTab, ProfileItem } from './types';
+
+const PROTOCOL_BADGE: Record<string, string> = {
+  vless: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
+  vmess: 'bg-sky-500/15 text-sky-400 border-sky-500/30',
+  hysteria2: 'bg-purple-500/15 text-purple-400 border-purple-500/30',
+  trojan: 'bg-rose-500/15 text-rose-400 border-rose-500/30',
+  wireguard: 'bg-orange-500/15 text-orange-400 border-orange-500/30',
+  shadowsocks: 'bg-cyan-500/15 text-cyan-400 border-cyan-500/30',
+  socks: 'bg-amber-500/15 text-amber-400 border-amber-500/30',
+  custom: 'bg-indigo-500/15 text-indigo-400 border-indigo-500/30',
+};
 
 export function App() {
   const [tab, setTab] = useState<NavTab>('home');
@@ -185,180 +197,211 @@ export function App() {
   };
 
   const isLight = settings?.theme === 'light';
-  const bgMain = isLight ? 'bg-white text-black' : 'bg-[#252525] text-[#CCCCCC]';
-  const cardBg = isLight ? 'bg-neutral-100 border-neutral-300' : 'bg-[#2B2B2B] border-neutral-700/80';
+  const bgMain = isLight ? 'bg-slate-50 text-slate-900' : 'bg-[#0f1115] text-slate-200';
+  const surfaceBg = isLight ? 'bg-white border-slate-200' : 'bg-[#171a21] border-white/10';
+  const cardBg = isLight
+    ? 'bg-white border-slate-200 hover:border-emerald-500/50 shadow-sm'
+    : 'bg-[#171a21]/90 border-white/8 hover:border-white/20';
 
   const navItems: Array<{ id: NavTab; label: string; icon: React.ReactNode }> = [
     { id: 'home', label: 'Configs (Home)', icon: <Layers className="w-4 h-4" /> },
     { id: 'ip_scanner', label: 'IP Scanner', icon: <Wifi className="w-4 h-4" /> },
     { id: 'dns_scanner', label: 'DNS Scanner', icon: <Radar className="w-4 h-4" /> },
     { id: 'warp', label: 'Add WARP Config', icon: <Sparkles className="w-4 h-4" /> },
-    { id: 'tg_proxy', label: 'Get Telegram Proxy', icon: <Send className="w-4 h-4" /> },
+    { id: 'tg_proxy', label: 'Telegram Proxy', icon: <Send className="w-4 h-4" /> },
     { id: 'subscriptions', label: 'Subscriptions', icon: <Globe className="w-4 h-4" /> },
-    { id: 'routing', label: 'Routing Settings', icon: <Router className="w-4 h-4" /> },
+    { id: 'routing', label: 'Routing Rules', icon: <Router className="w-4 h-4" /> },
     { id: 'gfw_settings', label: 'GFW / Fragment', icon: <Sliders className="w-4 h-4" /> },
     { id: 'settings', label: 'App Settings', icon: <Settings className="w-4 h-4" /> },
-    { id: 'logcat', label: 'Logcat', icon: <FileText className="w-4 h-4" /> },
-    { id: 'about', label: 'Announcements & About', icon: <Info className="w-4 h-4" /> },
+    { id: 'logcat', label: 'Core Logcat', icon: <FileText className="w-4 h-4" /> },
+    { id: 'about', label: 'About & News', icon: <Info className="w-4 h-4" /> },
   ];
 
   return (
     <div className={`flex h-screen w-screen overflow-hidden ${bgMain}`}>
-      {/* Left Navigation Drawer (matching menu_drawer.xml) */}
+      {/* Modern Sidebar Drawer */}
       {drawerOpen && (
-        <aside className="w-64 bg-[#2B2B2B] text-[#CCCCCC] border-r border-neutral-800 flex flex-col shrink-0">
-          {/* Drawer Header */}
-          <div className="bg-[#161616] p-4 border-b border-neutral-800">
+        <aside
+          className={`w-64 border-r flex flex-col shrink-0 ${
+            isLight ? 'bg-white border-slate-200 text-slate-800' : 'bg-[#13161c] border-white/8 text-slate-200'
+          }`}
+        >
+          {/* Brand Header */}
+          <div className="p-4 border-b border-white/8 bg-gradient-to-br from-[#f97910]/15 via-transparent to-[#009966]/15">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-full bg-[#f97910]/20 border border-[#f97910] flex items-center justify-center">
-                <Shield className="w-5 h-5 text-[#f97910]" />
+              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#f97910] to-[#009966] p-[1.5px] shadow-lg shadow-[#f97910]/15">
+                <div className="w-full h-full rounded-[10px] bg-[#13161c] flex items-center justify-center">
+                  <Shield className="w-5 h-5 text-[#f97910]" />
+                </div>
               </div>
               <div>
-                <div className="font-bold text-white text-base leading-tight">MahsaNG</div>
-                <div className="text-[11px] text-neutral-400">Free Internet for Everyone</div>
+                <div className="font-bold text-base tracking-tight flex items-center gap-1.5">
+                  MahsaNG
+                  <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-[#009966]/20 text-[#009966] font-semibold">
+                    1.8.5
+                  </span>
+                </div>
+                <div className="text-[11px] text-slate-400">Free Internet for Everyone</div>
               </div>
             </div>
             <div className="flex gap-2 mt-3">
               <button
                 onClick={() => window.mahsaApi.openExternal('https://t.me/mahsa_net')}
-                className="flex-1 text-[11px] py-1 rounded bg-[#247BA0]/30 text-blue-300 hover:bg-[#247BA0]/50 cursor-pointer"
+                className="flex-1 text-[11px] py-1.5 rounded-lg bg-sky-500/15 text-sky-400 hover:bg-sky-500/25 transition font-medium cursor-pointer"
               >
                 Telegram
               </button>
               <button
                 onClick={() => window.mahsaApi.openExternal('https://github.com/naserme/MahsaNG-Desktop')}
-                className="flex-1 text-[11px] py-1 rounded bg-neutral-700/60 text-neutral-300 hover:bg-neutral-700 cursor-pointer"
+                className="flex-1 text-[11px] py-1.5 rounded-lg bg-white/8 text-slate-300 hover:bg-white/15 transition font-medium cursor-pointer"
               >
                 GitHub
               </button>
             </div>
           </div>
 
-          {/* Drawer Quick Switches (GFW_ads_block, GFW_malicious_block) */}
+          {/* Quick Security Toggles */}
           {settings && (
-            <div className="px-3 py-2 border-b border-neutral-800 space-y-1.5 text-xs">
-              <label className="flex items-center justify-between cursor-pointer py-0.5">
-                <span className="flex items-center gap-2 text-neutral-300">
+            <div className="px-3 py-2.5 border-b border-white/8 space-y-2 text-xs">
+              <label className="flex items-center justify-between cursor-pointer">
+                <span className="flex items-center gap-2 text-slate-400">
                   <ShieldAlert className="w-3.5 h-3.5 text-[#f97910]" /> Ads Block
                 </span>
                 <input
                   type="checkbox"
                   checked={settings.adsBlockEnabled}
                   onChange={(e) => updateSettings({ adsBlockEnabled: e.target.checked })}
-                  className="accent-[#009966]"
+                  className="accent-[#009966] w-3.5 h-3.5 cursor-pointer"
                 />
               </label>
-              <label className="flex items-center justify-between cursor-pointer py-0.5">
-                <span className="flex items-center gap-2 text-neutral-300">
+              <label className="flex items-center justify-between cursor-pointer">
+                <span className="flex items-center gap-2 text-slate-400">
                   <Shield className="w-3.5 h-3.5 text-[#009966]" /> Malicious Block
                 </span>
                 <input
                   type="checkbox"
                   checked={settings.maliciousBlockEnabled}
                   onChange={(e) => updateSettings({ maliciousBlockEnabled: e.target.checked })}
-                  className="accent-[#009966]"
+                  className="accent-[#009966] w-3.5 h-3.5 cursor-pointer"
                 />
               </label>
             </div>
           )}
 
-          {/* Drawer Quick Actions + Nav */}
-          <nav className="flex-1 overflow-y-auto py-2 px-2 space-y-0.5">
+          {/* Quick Actions + Navigation */}
+          <nav className="flex-1 overflow-y-auto py-2.5 px-2.5 space-y-1">
             <button
               onClick={handleGetFreeConfigs}
               disabled={fetchingFree}
-              className="w-full flex items-center gap-2.5 px-3 py-2 rounded text-xs font-medium text-[#1565C0] bg-[#F1F1FF] hover:opacity-90 mb-1 cursor-pointer"
+              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:opacity-90 shadow-sm cursor-pointer transition"
             >
               <Download className="w-4 h-4" />
-              {fetchingFree ? 'Fetching Free Configs...' : 'Get Free Config'}
+              {fetchingFree ? 'Fetching Configs...' : 'Get Free Config'}
             </button>
-            <button
-              onClick={() => setDonorModalOpen(true)}
-              className="w-full flex items-center gap-2.5 px-3 py-2 rounded text-xs text-[#f97910] hover:bg-neutral-700/60 mb-1 cursor-pointer font-medium"
-            >
-              <Gift className="w-4 h-4" />
-              Donor Config (اهداکننده)
-            </button>
-            <button
-              onClick={async () => {
-                setProfiles(await window.mahsaApi.addYoutubeServerless());
-                setTab('home');
-                notify('Added YouTube Serverless (GFW-knocker) config');
-              }}
-              className="w-full flex items-center gap-2.5 px-3 py-2 rounded text-xs text-neutral-200 hover:bg-neutral-700/60 mb-1 cursor-pointer"
-            >
-              <Youtube className="w-4 h-4 text-red-400" />
-              Add YouTube Config
-            </button>
-
-            <div className="border-t border-neutral-800 my-1.5" />
-
-            {navItems.map((item) => (
+            <div className="grid grid-cols-2 gap-1.5 pb-1">
               <button
-                key={item.id}
-                onClick={() => setTab(item.id)}
-                className={`w-full flex items-center gap-2.5 px-3 py-2 rounded text-xs transition cursor-pointer ${
-                  tab === item.id
-                    ? 'bg-[#009966]/20 text-[#009966] font-semibold'
-                    : 'text-neutral-300 hover:bg-neutral-700/50'
-                }`}
+                onClick={() => setDonorModalOpen(true)}
+                className="flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg text-[11px] bg-[#f97910]/15 text-[#f97910] hover:bg-[#f97910]/25 font-medium cursor-pointer transition"
               >
-                {item.icon}
-                <span>{item.label}</span>
+                <Gift className="w-3.5 h-3.5" /> Donor
               </button>
-            ))}
+              <button
+                onClick={async () => {
+                  setProfiles(await window.mahsaApi.addYoutubeServerless());
+                  setTab('home');
+                  notify('Added YouTube Serverless (GFW-knocker) config');
+                }}
+                className="flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg text-[11px] bg-rose-500/15 text-rose-400 hover:bg-rose-500/25 font-medium cursor-pointer transition"
+              >
+                <Youtube className="w-3.5 h-3.5" /> YouTube
+              </button>
+            </div>
+
+            <div className="border-t border-white/8 my-1.5" />
+
+            {navItems.map((item) => {
+              const active = tab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => setTab(item.id)}
+                  className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs transition cursor-pointer ${
+                    active
+                      ? 'bg-[#009966]/15 text-[#00b377] font-semibold border border-[#009966]/30'
+                      : 'text-slate-400 hover:text-slate-200 hover:bg-white/5 border border-transparent'
+                  }`}
+                >
+                  {item.icon}
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
           </nav>
 
-          {/* Bottom Hardcoded Core Version */}
-          <div className="p-2.5 border-t border-neutral-800 text-[11px] text-neutral-500 text-center">
-            v13 (Mahsa-Core / Xray 26.12.15)
+          <div className="p-2.5 border-t border-white/8 text-[10px] text-slate-500 text-center">
+            Mahsa-Core / Xray 26.12.15
           </div>
         </aside>
       )}
 
-      {/* Main Content Column */}
+      {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
-        {/* Top Toolbar (#2B2B2B) */}
-        <header className="h-12 bg-[#2B2B2B] text-white border-b border-neutral-800 px-3 flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-2.5">
+        {/* Modern Top Toolbar */}
+        <header className={`h-13 border-b px-4 flex items-center justify-between shrink-0 ${surfaceBg}`}>
+          <div className="flex items-center gap-3">
             <button
               onClick={() => setDrawerOpen((v) => !v)}
-              className="p-1.5 rounded hover:bg-neutral-700 cursor-pointer"
-              title="Toggle Drawer"
+              className="p-1.5 rounded-lg hover:bg-white/10 transition cursor-pointer"
+              title="Toggle Sidebar"
             >
               <Menu className="w-5 h-5" />
             </button>
-            <span className="font-semibold text-base tracking-wide">MahsaNG</span>
+            <div className="flex items-center gap-2">
+              <span className="font-bold text-base tracking-tight">MahsaNG</span>
+              <span
+                className={`text-[11px] px-2 py-0.5 rounded-full flex items-center gap-1.5 font-medium ${
+                  connected ? 'bg-emerald-500/15 text-emerald-400' : 'bg-white/8 text-slate-400'
+                }`}
+              >
+                <span className={`w-1.5 h-1.5 rounded-full ${connected ? 'bg-emerald-400 animate-pulse' : 'bg-slate-500'}`} />
+                {connected ? 'Connected' : 'Ready'}
+              </span>
+            </div>
           </div>
 
           {tab === 'home' && (
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search configs..."
-              className="bg-[#1e1e1e] border border-neutral-700 rounded px-3 py-1 text-xs text-white w-56 focus:outline-none focus:border-[#009966]"
-            />
+            <div className="relative w-64 hidden sm:block">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search configs, IPs, protocols..."
+                className={`w-full rounded-lg pl-8 pr-3 py-1.5 text-xs border focus:outline-none focus:border-[#009966] transition ${
+                  isLight ? 'bg-slate-100 border-slate-300 text-slate-900' : 'bg-[#0f1115] border-white/10 text-white'
+                }`}
+              />
+            </div>
           )}
 
-          <div className="flex items-center gap-1.5 relative">
+          <div className="flex items-center gap-1 relative">
             <button
               onClick={() => setDonorModalOpen(true)}
               title="Get Donor Config (دریافت کانفیگ اهداکننده)"
-              className="p-1.5 rounded hover:bg-neutral-700 text-[#f97910] cursor-pointer"
+              className="p-2 rounded-lg hover:bg-[#f97910]/15 text-[#f97910] transition cursor-pointer"
             >
               <Gift className="w-4 h-4" />
             </button>
             <button
               onClick={handleImportClipboard}
               title="Import from Clipboard"
-              className="p-1.5 rounded hover:bg-neutral-700 text-neutral-200 cursor-pointer"
+              className="p-2 rounded-lg hover:bg-white/10 transition cursor-pointer"
             >
               <ClipboardPaste className="w-4 h-4" />
             </button>
             <button
               onClick={() => setAddModalOpen(true)}
               title="Add Config"
-              className="p-1.5 rounded hover:bg-neutral-700 text-neutral-200 cursor-pointer"
+              className="p-2 rounded-lg hover:bg-white/10 transition cursor-pointer"
             >
               <Plus className="w-4 h-4" />
             </button>
@@ -366,20 +409,20 @@ export function App() {
               onClick={handleTestAll}
               disabled={testingAll}
               title="Real Ping All"
-              className="p-1.5 rounded hover:bg-neutral-700 text-neutral-200 cursor-pointer"
+              className="p-2 rounded-lg hover:bg-white/10 transition cursor-pointer"
             >
               <Activity className={`w-4 h-4 ${testingAll ? 'animate-pulse text-[#f97910]' : ''}`} />
             </button>
             <button
               onClick={() => updateSettings({ theme: isLight ? 'dark' : 'light' })}
               title="Toggle Day/Night Theme"
-              className="p-1.5 rounded hover:bg-neutral-700 text-neutral-200 cursor-pointer"
+              className="p-2 rounded-lg hover:bg-white/10 transition cursor-pointer"
             >
               {isLight ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
             </button>
             <button
               onClick={() => setMoreMenuOpen((v) => !v)}
-              className="p-1.5 rounded hover:bg-neutral-700 text-neutral-200 cursor-pointer"
+              className="p-2 rounded-lg hover:bg-white/10 transition cursor-pointer"
               title="More Actions"
             >
               <ChevronDown className="w-4 h-4" />
@@ -388,7 +431,7 @@ export function App() {
             {moreMenuOpen && (
               <div
                 onMouseLeave={() => setMoreMenuOpen(false)}
-                className="absolute right-0 top-10 z-40 w-48 bg-[#2B2B2B] border border-neutral-700 rounded shadow-xl py-1 text-xs"
+                className="absolute right-0 top-11 z-40 w-52 bg-[#1c2029] border border-white/12 rounded-xl shadow-2xl py-1.5 text-xs overflow-hidden"
               >
                 <button
                   onClick={async () => {
@@ -397,7 +440,7 @@ export function App() {
                     await refreshProfiles();
                     notify(`Updated ${res.updated} subs (${res.totalConfigs} configs)`);
                   }}
-                  className="w-full text-left px-3 py-2 hover:bg-neutral-700 text-neutral-200 cursor-pointer"
+                  className="w-full text-left px-3.5 py-2 hover:bg-white/8 text-slate-200 cursor-pointer"
                 >
                   Update Subscriptions
                 </button>
@@ -407,7 +450,7 @@ export function App() {
                     setProfiles(await window.mahsaApi.deleteDuplicates());
                     notify('Removed duplicate configs');
                   }}
-                  className="w-full text-left px-3 py-2 hover:bg-neutral-700 text-neutral-200 cursor-pointer"
+                  className="w-full text-left px-3.5 py-2 hover:bg-white/8 text-slate-200 cursor-pointer"
                 >
                   Delete Duplicates
                 </button>
@@ -417,7 +460,7 @@ export function App() {
                     setProfiles(await window.mahsaApi.deleteInvalid());
                     notify('Removed invalid/timeout configs');
                   }}
-                  className="w-full text-left px-3 py-2 hover:bg-neutral-700 text-neutral-200 cursor-pointer"
+                  className="w-full text-left px-3.5 py-2 hover:bg-white/8 text-slate-200 cursor-pointer"
                 >
                   Delete Invalid Configs
                 </button>
@@ -428,17 +471,18 @@ export function App() {
                     await window.mahsaApi.writeClipboard(raw);
                     notify('Exported all configs to clipboard');
                   }}
-                  className="w-full text-left px-3 py-2 hover:bg-neutral-700 text-neutral-200 cursor-pointer"
+                  className="w-full text-left px-3.5 py-2 hover:bg-white/8 text-slate-200 cursor-pointer"
                 >
                   Export All to Clipboard
                 </button>
+                <div className="border-t border-white/8 my-1" />
                 <button
                   onClick={async () => {
                     setMoreMenuOpen(false);
                     setProfiles(await window.mahsaApi.deleteAllProfiles());
                     notify('Deleted all configs');
                   }}
-                  className="w-full text-left px-3 py-2 hover:bg-rose-900/40 text-rose-400 cursor-pointer"
+                  className="w-full text-left px-3.5 py-2 hover:bg-rose-500/15 text-rose-400 cursor-pointer"
                 >
                   Delete All Configs
                 </button>
@@ -447,68 +491,72 @@ export function App() {
           </div>
         </header>
 
-        {/* Top Sponsor / Ads Bar (matching activity_main.xml #FFFFB3 / #FF0000 / #363636) */}
-        <div className="bg-[#FFFFB3] text-[#FF0000] px-3 py-1.5 flex items-center justify-between text-xs border-b border-yellow-300 shrink-0">
+        {/* Sleek Sponsor / Announcement Strip */}
+        <div className="bg-amber-500/10 border-b border-amber-500/20 px-4 py-1.5 flex items-center justify-between text-xs shrink-0">
           <div className="flex items-center gap-2 truncate">
-            <span className="bg-[#363636] text-white px-2 py-0.5 rounded text-[11px] font-medium" dir="rtl">
+            <span className="bg-amber-500/20 text-amber-300 border border-amber-500/30 px-2 py-0.5 rounded-md text-[11px] font-medium" dir="rtl">
               اهدا کننده:
             </span>
             <button
               onClick={() => window.mahsaApi.openExternal(announcements.adsHome)}
-              className="underline font-medium truncate cursor-pointer"
+              className="text-amber-300 hover:underline font-medium truncate cursor-pointer"
             >
               {announcements.adsHome}
             </button>
           </div>
           {announcements.announcementTxt && (
-            <span className="text-[11px] text-[#363636] font-medium truncate max-w-sm" dir="rtl">
+            <span className="text-[11px] text-slate-400 truncate max-w-md" dir="rtl">
               {announcements.announcementTxt}
             </span>
           )}
         </div>
 
-        {/* Main Workspace Body */}
+        {/* Workspace */}
         <main className="flex-1 min-h-0 overflow-hidden relative">
           {tab === 'home' && (
             <div className="flex flex-col h-full">
-              {/* Config RecyclerView List */}
-              <div className="flex-1 overflow-y-auto p-3 space-y-2">
+              {/* Config Cards */}
+              <div className="flex-1 overflow-y-auto p-3.5 space-y-2">
                 {filteredProfiles.map((p) => {
                   const isSel = p.id === selectedId;
+                  const badgeStyle = PROTOCOL_BADGE[p.configType] || PROTOCOL_BADGE.custom;
                   return (
                     <div
                       key={p.id}
                       onClick={() => updateSettings({ selectedProfileId: p.id })}
-                      className={`border rounded flex items-stretch overflow-hidden cursor-pointer transition ${cardBg} ${
-                        isSel ? 'ring-1 ring-[#009966]' : 'hover:border-neutral-500'
+                      className={`group rounded-xl border flex items-stretch overflow-hidden cursor-pointer transition ${cardBg} ${
+                        isSel ? 'ring-1 ring-[#009966] border-[#009966]/60 bg-[#009966]/[0.06]' : ''
                       }`}
                     >
-                      {/* Left Green Selection Bar */}
-                      <div className={`w-1.5 shrink-0 ${isSel ? 'bg-[#009966]' : 'bg-transparent'}`} />
+                      <div className={`w-1 shrink-0 transition ${isSel ? 'bg-[#009966]' : 'bg-transparent'}`} />
 
-                      <div className="flex-1 p-2.5 flex items-center justify-between gap-3 min-w-0">
+                      <div className="flex-1 px-3.5 py-2.5 flex items-center justify-between gap-3 min-w-0">
                         <div className="min-w-0">
                           <div className="flex items-center gap-2">
-                            <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-[#f97910]/20 text-[#f97910]">
+                            <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-md border ${badgeStyle}`}>
                               {p.configType}
                             </span>
                             <span className="font-medium text-sm truncate">{p.remarks}</span>
                             {p.subRemarks && (
-                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#247BA0]/25 text-[#247BA0] font-medium shrink-0">
+                              <span className="text-[10px] px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-400 font-medium shrink-0">
                                 {p.subRemarks}
                               </span>
                             )}
                           </div>
-                          <div className="text-xs text-neutral-400 font-mono mt-0.5 truncate">
+                          <div className="text-xs text-slate-400 font-mono mt-1 truncate">
                             {p.address}:{p.port}
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-2 shrink-0">
+                        <div className="flex items-center gap-1.5 shrink-0">
                           {p.delay !== null && (
                             <span
-                              className={`text-xs font-semibold px-2 py-0.5 rounded ${
-                                p.delay > 0 ? 'text-[#009966] bg-[#009966]/10' : 'text-[#FF0099] bg-[#FF0099]/10'
+                              className={`text-xs font-semibold px-2.5 py-0.5 rounded-full ${
+                                p.delay > 0
+                                  ? p.delay < 350
+                                    ? 'text-emerald-400 bg-emerald-500/15'
+                                    : 'text-amber-400 bg-amber-500/15'
+                                  : 'text-rose-400 bg-rose-500/15'
                               }`}
                             >
                               {p.delay > 0 ? `${p.delay} ms` : 'timeout'}
@@ -520,7 +568,7 @@ export function App() {
                               await window.mahsaApi.testDelay(p.id);
                             }}
                             title="Test Real Delay"
-                            className="p-1.5 rounded hover:bg-neutral-700/60 text-neutral-300 cursor-pointer"
+                            className="p-1.5 rounded-lg hover:bg-white/10 text-slate-400 hover:text-white transition cursor-pointer"
                           >
                             <Zap className="w-3.5 h-3.5" />
                           </button>
@@ -531,7 +579,7 @@ export function App() {
                               notify('Copied config URI');
                             }}
                             title="Copy URI"
-                            className="p-1.5 rounded hover:bg-neutral-700/60 text-neutral-300 cursor-pointer"
+                            className="p-1.5 rounded-lg hover:bg-white/10 text-slate-400 hover:text-white transition cursor-pointer"
                           >
                             <Copy className="w-3.5 h-3.5" />
                           </button>
@@ -541,7 +589,7 @@ export function App() {
                               setProfiles(await window.mahsaApi.deleteProfile(p.id));
                             }}
                             title="Delete"
-                            className="p-1.5 rounded hover:bg-rose-900/40 text-rose-400 cursor-pointer"
+                            className="p-1.5 rounded-lg hover:bg-rose-500/20 text-rose-400 transition cursor-pointer"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -553,58 +601,68 @@ export function App() {
 
                 {filteredProfiles.length === 0 && (
                   <div className="h-full flex flex-col items-center justify-center text-center py-16 space-y-3">
-                    <Shield className="w-12 h-12 text-[#9C9C9C]" />
-                    <div className="text-sm text-neutral-400">
-                      No configs yet. Click <span className="text-[#1565C0] font-semibold">get config</span> below or
+                    <div className="w-16 h-16 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center">
+                      <Shield className="w-8 h-8 text-slate-500" />
+                    </div>
+                    <div className="text-sm text-slate-400 max-w-sm">
+                      No configs yet. Click <span className="text-blue-400 font-semibold">Get Config</span> below or
                       paste from clipboard.
                     </div>
                   </div>
                 )}
               </div>
 
-              {/* MahsaNG Signature Footer Toolbox (#575757) */}
-              <div className="bg-[#575757] px-3 py-2 flex flex-wrap items-center gap-2 shrink-0">
+              {/* Action Toolbar */}
+              <div className={`border-t px-4 py-2 flex flex-wrap items-center gap-2 shrink-0 ${surfaceBg}`}>
                 <button
                   onClick={handleGetFreeConfigs}
                   disabled={fetchingFree}
-                  className="px-3 py-1.5 rounded bg-[#F1F1FF] text-[#1565C0] text-xs font-semibold hover:opacity-90 flex items-center gap-1.5 cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg bg-blue-500/15 text-blue-400 border border-blue-500/25 text-xs font-semibold hover:bg-blue-500/25 flex items-center gap-1.5 transition cursor-pointer"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${fetchingFree ? 'animate-spin' : ''}`} />
-                  get config
+                  Get Config
                 </button>
                 <button
                   onClick={handleTestAll}
                   disabled={testingAll}
-                  className="px-3 py-1.5 rounded bg-[#FFF1F1] text-[#C11E1E] text-xs font-semibold hover:opacity-90 cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg bg-rose-500/15 text-rose-400 border border-rose-500/25 text-xs font-semibold hover:bg-rose-500/25 transition cursor-pointer"
                 >
-                  {testingAll ? 'testing...' : 'test'}
+                  {testingAll ? 'Testing...' : 'Test All'}
                 </button>
                 <button
                   onClick={async () => {
                     setProfiles(await window.mahsaApi.sortByDelay());
                     notify('Sorted by ping');
                   }}
-                  className="px-3 py-1.5 rounded bg-[#F1FFF1] text-[#2F6D06] text-xs font-semibold hover:opacity-90 cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg bg-emerald-500/15 text-emerald-400 border border-emerald-500/25 text-xs font-semibold hover:bg-emerald-500/25 transition cursor-pointer"
                 >
-                  sort
+                  Sort
                 </button>
                 <select
                   value={settings?.activeSubFilter || 'all'}
                   onChange={(e) => updateSettings({ activeSubFilter: e.target.value })}
-                  className="px-2.5 py-1.5 rounded bg-[#E1E1F1] text-[#6C22A6] text-xs font-semibold cursor-pointer"
+                  className={`px-2.5 py-1.5 rounded-lg border text-xs font-medium cursor-pointer ${
+                    isLight
+                      ? 'bg-slate-100 border-slate-300 text-slate-800'
+                      : 'bg-[#0f1115] border-white/10 text-purple-300'
+                  }`}
                 >
                   {subOptions.map((opt) => (
                     <option key={opt} value={opt}>
-                      {opt === 'all' ? 'filter: All' : opt}
+                      {opt === 'all' ? 'Filter: All' : opt}
                     </option>
                   ))}
                 </select>
               </div>
 
-              {/* Bottom Status Bar + Mode Switcher (Proxy / System Proxy / TUN) + Iconic FAB */}
-              <div className="bg-[#161616] border-t border-neutral-800 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 shrink-0">
+              {/* Bottom Power Dock + Proxy/System Proxy/TUN Switcher */}
+              <div
+                className={`border-t px-4 py-3 flex flex-wrap items-center justify-between gap-3 shrink-0 ${
+                  isLight ? 'bg-slate-100 border-slate-200' : 'bg-[#13161c] border-white/10'
+                }`}
+              >
                 <div className="text-xs min-w-0">
-                  <div className={connected ? 'text-[#009966] font-semibold truncate' : 'text-neutral-400'}>
+                  <div className={connected ? 'text-emerald-400 font-semibold truncate' : 'text-slate-400'}>
                     {connected
                       ? `Connected — ${selectedProfile?.remarks || 'Active'} (${
                           settings?.proxyMode === 'tun'
@@ -618,7 +676,7 @@ export function App() {
                   {connected && selectedProfile && (
                     <button
                       onClick={() => window.mahsaApi.testDelay(selectedProfile.id)}
-                      className="text-[11px] text-[#f97910] hover:underline cursor-pointer"
+                      className="text-[11px] text-[#f97910] hover:underline cursor-pointer mt-0.5"
                     >
                       Tap to test real connection delay
                       {selectedProfile.delay && selectedProfile.delay > 0 ? ` (${selectedProfile.delay} ms)` : ''}
@@ -627,7 +685,7 @@ export function App() {
                   {needsAdminPrompt && (
                     <button
                       onClick={() => window.mahsaApi.relaunchAdmin()}
-                      className="mt-1 text-[11px] px-2 py-0.5 rounded bg-[#f97910] text-white font-medium hover:bg-orange-500 cursor-pointer"
+                      className="mt-1 text-[11px] px-2.5 py-1 rounded-md bg-[#f97910] text-white font-medium hover:bg-orange-500 cursor-pointer"
                     >
                       Restart as Administrator for TUN (اجرای با دسترسی ادمین)
                     </button>
@@ -635,9 +693,12 @@ export function App() {
                 </div>
 
                 <div className="flex items-center gap-3 shrink-0">
-                  {/* 3-Way Mode Selector on Main Screen */}
                   {settings && (
-                    <div className="flex items-center bg-[#252525] border border-neutral-700 rounded-md p-0.5 text-[11px]">
+                    <div
+                      className={`flex items-center border rounded-xl p-1 text-[11px] ${
+                        isLight ? 'bg-white border-slate-300' : 'bg-[#0f1115] border-white/10'
+                      }`}
+                    >
                       {(
                         [
                           { id: 'manual', label: 'Proxy' },
@@ -655,10 +716,10 @@ export function App() {
                             }
                             await updateSettings({ proxyMode: m.id });
                           }}
-                          className={`px-2.5 py-1 rounded transition cursor-pointer font-medium ${
+                          className={`px-3 py-1.5 rounded-lg transition cursor-pointer font-semibold ${
                             settings.proxyMode === m.id
-                              ? 'bg-[#009966] text-white shadow'
-                              : 'text-neutral-400 hover:text-white'
+                              ? 'bg-[#009966] text-white shadow-sm'
+                              : 'text-slate-400 hover:text-white'
                           }`}
                         >
                           {m.label}
@@ -671,9 +732,11 @@ export function App() {
                     onClick={toggleConnect}
                     disabled={connecting}
                     title={connected ? 'Disconnect' : 'Connect'}
-                    className={`w-12 h-12 rounded-full flex items-center justify-center shadow-lg transition transform active:scale-95 cursor-pointer ${
-                      connected ? 'bg-[#f97910] hover:bg-orange-500' : 'bg-[#9C9C9C] hover:bg-neutral-400'
-                    } text-white`}
+                    className={`w-12 h-12 rounded-full flex items-center justify-center transition transform active:scale-95 cursor-pointer text-white ${
+                      connected
+                        ? 'bg-gradient-to-br from-[#f97910] to-orange-600 shadow-lg shadow-[#f97910]/35 ring-4 ring-[#f97910]/20'
+                        : 'bg-slate-600 hover:bg-slate-500 shadow-md'
+                    }`}
                   >
                     <Power className={`w-6 h-6 ${connecting ? 'animate-pulse' : ''}`} />
                   </button>
@@ -713,7 +776,7 @@ export function App() {
           )}
 
           {toast && (
-            <div className="fixed bottom-16 left-1/2 -translate-x-1/2 z-50 bg-[#161616] border border-[#009966] text-white text-xs px-4 py-2 rounded shadow-xl">
+            <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 bg-[#1c2029] border border-[#009966]/60 text-white text-xs px-4 py-2.5 rounded-xl shadow-2xl">
               {toast}
             </div>
           )}
