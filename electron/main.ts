@@ -192,25 +192,12 @@ function registerIpc(): void {
   ipcMain.handle('profiles:testAllDelays', async (_, ids: string[]) => {
     const list = store.getProfiles();
     const settings = store.getSettings();
-    const results: Record<string, number> = {};
-    const queue = [...ids];
-    let portCounter = 21000;
-
-    const worker = async () => {
-      while (queue.length > 0) {
-        const id = queue.shift();
-        if (!id) break;
-        const p = list.find((item) => item.id === id);
-        if (!p) continue;
-        const port = portCounter++;
-        const delay = await xrayManager.testRealDelay(p, settings, port);
-        p.delay = delay;
-        results[id] = delay;
-        mainWindow?.webContents.send('profiles:delayUpdated', { id, delay });
-      }
-    };
-
-    await Promise.all(Array.from({ length: Math.min(5, Math.max(1, ids.length)) }, () => worker()));
+    const targets = ids.map((id) => list.find((item) => item.id === id)).filter((x): x is ProfileItem => Boolean(x));
+    const results = await xrayManager.testBatchDelays(targets, settings, (id, delay) => {
+      const item = list.find((p) => p.id === id);
+      if (item) item.delay = delay;
+      mainWindow?.webContents.send('profiles:delayUpdated', { id, delay });
+    });
     store.saveProfiles(list);
     return results;
   });

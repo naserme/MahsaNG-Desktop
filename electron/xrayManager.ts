@@ -18,15 +18,17 @@ function getBinDir(): string {
 function buildStreamSettings(profile: ProfileItem, settings: AppSettings): Record<string, any> {
   const p = profile.parsed;
   const network = p.net || p.type || 'tcp';
-  const security = p.tls === 'tls' ? 'tls' : p.security || 'none';
+  const rawSec = profile.configType === 'vmess' ? (p.tls || 'none') : (p.tls === 'tls' ? 'tls' : p.security || 'none');
+  const security = rawSec === 'tls' || rawSec === 'reality' ? rawSec : 'none';
   const stream: Record<string, any> = { network, security };
 
   if (security === 'tls') {
     stream.tlsSettings = {
       serverName: p.sni || p.host || profile.address,
-      allowInsecure: settings.allowInsecure || p.allowInsecure === '1' || p.insecure === '1',
       fingerprint: p.fp || 'chrome',
       ...(p.alpn ? { alpn: String(p.alpn).split(',').map((s) => s.trim()).filter(Boolean) } : {}),
+      ...(p.pcs ? { pinnedPeerCertSha256: p.pcs } : {}),
+      ...(p.vcn ? { verifyPeerCertByName: p.vcn } : {}),
     };
   } else if (security === 'reality') {
     stream.realitySettings = {
@@ -185,7 +187,6 @@ function buildProxyOutbound(profile: ProfileItem, settings: AppSettings): Record
           security: 'tls',
           tlsSettings: {
             serverName: p.sni || profile.address,
-            allowInsecure: settings.allowInsecure || p.insecure === '1',
           },
           hysteriaSettings: {
             version: 2,
@@ -305,7 +306,7 @@ export function generateXrayConfig(profile: ProfileItem, settings: AppSettings, 
     inbounds,
     outbounds,
     routing: {
-      domainStrategy: 'IPIfNonMatch',
+      domainStrategy: overridePorts ? 'AsIs' : 'IPIfNonMatch',
       rules,
     },
   };
@@ -456,10 +457,13 @@ class XrayManager {
             resolve(false);
             return;
           }
-          const tlsSock = tls.connect({ socket, servername: 'www.google.com' }, () => {
-            tlsSock.write('GET /generate_204 HTTP/1.1\r\nHost: www.google.com\r\nConnection: close\r\n\r\n');
-          });
-          tlsSock.setTimeout(5000, () => {
+          const tlsSock = tls.connect(
+            { socket, servername: 'www.google.com', ALPNProtocols: ['http/1.1'] },
+            () => {
+              tlsSock.write('GET /generate_204 HTTP/1.1\r\nHost: www.google.com\r\nConnection: close\r\n\r\n');
+            }
+          );
+          tlsSock.setTimeout(8000, () => {
             tlsSock.destroy();
             resolve(false);
           });
@@ -489,6 +493,170 @@ class XrayManager {
         // ignore
       }
     }
+  }
+
+  async testBatchDelays(
+    profiles: ProfileItem[],
+    settings: AppSettings,
+    onResult: (id: string, delay: number) => void
+  ): Promise<Record<string, number>> {
+    const results: Record<string, number> = {};
+    const binDir = getBinDir();
+    const xrayExe = path.join(binDir, 'xray.exe');
+    const cfgDir = app ? path.join(app.getPath('userData'), 'mahsang-data') : path.join(process.cwd(), 'tmp_data');
+    fs.mkdirSync(cfgDir, { recursive: true });
+
+    const chunkSize = 25;
+    for (let offset = 0; offset < profiles.length; offset += chunkSize) {
+      const chunk = profiles.slice(offset, offset + chunkSize);
+      const basePort = 21100 + offset;
+      const inbounds: Record<string, any>[] = [];
+      const outbounds: Record<string, any>[] = [];
+      const rules: Record<string, any>[] = [];
+      const customFallbacks: Array<{ p: ProfileItem; port: number }> = [];
+
+      chunk.forEach((p, i) => {
+        if (p.configType === 'custom') {
+          customFallbacks.push({ p, port: basePort + i });
+          return;
+        }
+        const inTag = `in-${i}`;
+        const outTag = `out-${i}`;
+        inbounds.push({ tag: inTag, port: basePort + i, listen: '127.0.0.1', protocol: 'http' });
+        const ob = buildProxyOutbound(p, settings);
+        ob.tag = outTag;
+        outbounds.push(ob);
+        rules.push({ type: 'field', inboundTag: [inTag], outboundTag: outTag });
+      });
+
+      if (inbounds.length > 0) {
+        if (settings.fragmentEnabled) {
+          outbounds.push({
+            tag: 'fragment-out',
+            protocol: 'freedom',
+            settings: {
+              fragment: {
+                packets: settings.fragmentPackets || 'tlshello',
+                length: settings.fragmentLength || '10-20',
+                interval: settings.fragmentInterval || '10-20',
+              },
+            },
+          });
+        }
+        const cfgPath = path.join(cfgDir, `batch_${basePort}.json`);
+        fs.writeFileSync(
+          cfgPath,
+          JSON.stringify({
+            log: { loglevel: 'none' },
+            inbounds,
+            outbounds,
+            routing: { domainStrategy: 'AsIs', rules },
+          })
+        );
+
+        const proc = spawn(xrayExe, ['run', '-c', cfgPath], {
+          cwd: binDir,
+          windowsHide: true,
+          env: { ...process.env, XRAY_LOCATION_ASSET: binDir },
+        });
+
+        try {
+          const firstPort = inbounds[0].port;
+          const deadline = Date.now() + 3000;
+          let listening = false;
+          while (Date.now() < deadline && proc.exitCode === null) {
+            listening = await new Promise<boolean>((res) => {
+              const s = net.connect(firstPort, '127.0.0.1', () => {
+                s.destroy();
+                res(true);
+              });
+              s.on('error', () => res(false));
+            });
+            if (listening) break;
+            await new Promise((r) => setTimeout(r, 60));
+          }
+
+          if (listening) {
+            await Promise.all(
+              chunk.map(async (p, i) => {
+                if (p.configType === 'custom') return;
+                const port = basePort + i;
+                const start = Date.now();
+                const ok = await new Promise<boolean>((resolve) => {
+                  const req = http.request({
+                    host: '127.0.0.1',
+                    port,
+                    method: 'CONNECT',
+                    path: 'www.google.com:443',
+                    timeout: 8000,
+                  });
+                  req.on('connect', (res, socket) => {
+                    if (res.statusCode !== 200) {
+                      socket?.destroy();
+                      resolve(false);
+                      return;
+                    }
+                    const tlsSock = tls.connect(
+                      { socket, servername: 'www.google.com', ALPNProtocols: ['http/1.1'] },
+                      () => {
+                        tlsSock.write('GET /generate_204 HTTP/1.1\r\nHost: www.google.com\r\nConnection: close\r\n\r\n');
+                      }
+                    );
+                    tlsSock.setTimeout(8000, () => {
+                      tlsSock.destroy();
+                      resolve(false);
+                    });
+                    tlsSock.once('data', (d) => {
+                      const line = d.toString('utf-8').split('\r\n')[0];
+                      tlsSock.destroy();
+                      resolve(line.includes('204') || line.includes('200') || line.startsWith('HTTP/'));
+                    });
+                    tlsSock.on('error', () => {
+                      tlsSock.destroy();
+                      resolve(false);
+                    });
+                  });
+                  req.on('error', () => resolve(false));
+                  req.on('timeout', () => {
+                    req.destroy();
+                    resolve(false);
+                  });
+                  req.end();
+                });
+                const delay = ok ? Math.max(1, Date.now() - start) : -1;
+                results[p.id] = delay;
+                onResult(p.id, delay);
+              })
+            );
+          } else {
+            // Batch failed to start (e.g. one malformed config); fall back to individual tests
+            for (let i = 0; i < chunk.length; i++) {
+              const p = chunk[i];
+              if (p.configType !== 'custom') {
+                const d = await this.testRealDelay(p, settings, basePort + i);
+                results[p.id] = d;
+                onResult(p.id, d);
+              }
+            }
+          }
+        } finally {
+          proc.kill('SIGKILL');
+          try {
+            fs.unlinkSync(cfgPath);
+          } catch {
+            // ignore
+          }
+        }
+      }
+
+      for (const item of customFallbacks) {
+        const d = await this.testRealDelay(item.p, settings, item.port);
+        results[item.p.id] = d;
+        onResult(item.p.id, d);
+      }
+    }
+
+    return results;
   }
 }
 
