@@ -8,7 +8,7 @@ function fetchText(url: string, timeoutMs = 12000): Promise<string> {
     const req = https.get(
       url,
       {
-        headers: { 'User-Agent': 'MahsaNG-Desktop/1.8.7' },
+        headers: { 'User-Agent': 'MahsaNG-Desktop/1.9.0' },
         timeout: timeoutMs,
       },
       (res) => {
@@ -123,26 +123,36 @@ export async function fetchFreeConfigs(): Promise<{ profiles: ProfileItem[]; sou
     // continue
   }
 
-  // 3. Fallback live public V2ray config collectors
+  // 3. Live public V2ray config collectors (VLESS + Hysteria2 priority)
   const fallbacks: Array<{ name: string; url: string }> = [
     {
-      name: 'MatinGhanbari',
-      url: 'https://raw.githubusercontent.com/MatinGhanbari/v2ray-configs/main/subscriptions/v2ray/super-sub.txt',
+      name: 'MatinGhanbari-VLESS',
+      url: 'https://raw.githubusercontent.com/MatinGhanbari/v2ray-configs/main/subscriptions/filtered/subs/vless.txt',
     },
     {
-      name: 'V2RayCFGDumper',
-      url: 'https://raw.githubusercontent.com/miladtahanian/V2RayCFGDumper/refs/heads/main/sub.txt',
+      name: 'barry-far-VLESS',
+      url: 'https://raw.githubusercontent.com/barry-far/V2ray-config/main/Splitted-By-Protocol/vless.txt',
+    },
+    {
+      name: 'MatinGhanbari-Hy2',
+      url: 'https://raw.githubusercontent.com/MatinGhanbari/v2ray-configs/main/subscriptions/filtered/subs/hysteria2.txt',
     },
   ];
   if (results.length === 0) {
+    const seen = new Set<string>();
     for (const fb of fallbacks) {
       try {
         const raw = await fetchText(fb.url);
-        const parsed = parseBatchConfigs(raw, 'mahsa-free', 'MahsaNG Free').slice(0, 50);
-        if (parsed.length > 0) {
-          results.push(...parsed);
-          sources.push(`${fb.name} (${parsed.length})`);
-          break;
+        const parsed = parseBatchConfigs(raw, 'mahsa-free', 'MahsaNG Free').slice(0, 35);
+        const unique = parsed.filter((p) => {
+          const k = `${p.configType}:${p.address}:${p.port}`;
+          if (seen.has(k)) return false;
+          seen.add(k);
+          return true;
+        });
+        if (unique.length > 0) {
+          results.push(...unique);
+          sources.push(`${fb.name} (${unique.length})`);
         }
       } catch {
         // continue

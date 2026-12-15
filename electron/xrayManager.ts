@@ -442,49 +442,54 @@ class XrayManager {
       }
       if (!listening) return -1;
 
-      const start = Date.now();
-      const ok = await new Promise<boolean>((resolve) => {
+      const ok = await new Promise<number>((resolve) => {
         const req = http.request({
           host: '127.0.0.1',
           port: testPort,
           method: 'CONNECT',
           path: 'www.google.com:443',
-          timeout: 5000,
+          timeout: 8000,
         });
         req.on('connect', (res, socket) => {
           if (res.statusCode !== 200) {
             socket?.destroy();
-            resolve(false);
+            resolve(-1);
             return;
           }
           const tlsSock = tls.connect(
             { socket, servername: 'www.google.com', ALPNProtocols: ['http/1.1'] },
             () => {
+              const start = Date.now();
               tlsSock.write('GET /generate_204 HTTP/1.1\r\nHost: www.google.com\r\nConnection: close\r\n\r\n');
+              tlsSock.once('data', (chunk) => {
+                const firstLine = chunk.toString('utf-8').split('\r\n')[0];
+                const rtt = Date.now() - start;
+                tlsSock.destroy();
+                resolve(
+                  firstLine.includes('204') || firstLine.includes('200') || firstLine.startsWith('HTTP/')
+                    ? Math.max(1, rtt)
+                    : -1
+                );
+              });
             }
           );
           tlsSock.setTimeout(8000, () => {
             tlsSock.destroy();
-            resolve(false);
-          });
-          tlsSock.once('data', (chunk) => {
-            const firstLine = chunk.toString('utf-8').split('\r\n')[0];
-            tlsSock.destroy();
-            resolve(firstLine.includes('204') || firstLine.includes('200') || firstLine.startsWith('HTTP/'));
+            resolve(-1);
           });
           tlsSock.on('error', () => {
             tlsSock.destroy();
-            resolve(false);
+            resolve(-1);
           });
         });
-        req.on('error', () => resolve(false));
+        req.on('error', () => resolve(-1));
         req.on('timeout', () => {
           req.destroy();
-          resolve(false);
+          resolve(-1);
         });
         req.end();
       });
-      return ok ? Math.max(1, Date.now() - start) : -1;
+      return ok;
     } finally {
       proc.kill('SIGKILL');
       try {
@@ -581,8 +586,7 @@ class XrayManager {
               chunk.map(async (p, i) => {
                 if (p.configType === 'custom') return;
                 const port = basePort + i;
-                const start = Date.now();
-                const ok = await new Promise<boolean>((resolve) => {
+                const delay = await new Promise<number>((resolve) => {
                   const req = http.request({
                     host: '127.0.0.1',
                     port,
@@ -593,37 +597,42 @@ class XrayManager {
                   req.on('connect', (res, socket) => {
                     if (res.statusCode !== 200) {
                       socket?.destroy();
-                      resolve(false);
+                      resolve(-1);
                       return;
                     }
                     const tlsSock = tls.connect(
                       { socket, servername: 'www.google.com', ALPNProtocols: ['http/1.1'] },
                       () => {
+                        const start = Date.now();
                         tlsSock.write('GET /generate_204 HTTP/1.1\r\nHost: www.google.com\r\nConnection: close\r\n\r\n');
+                        tlsSock.once('data', (d) => {
+                          const line = d.toString('utf-8').split('\r\n')[0];
+                          const rtt = Date.now() - start;
+                          tlsSock.destroy();
+                          resolve(
+                            line.includes('204') || line.includes('200') || line.startsWith('HTTP/')
+                              ? Math.max(1, rtt)
+                              : -1
+                          );
+                        });
                       }
                     );
                     tlsSock.setTimeout(8000, () => {
                       tlsSock.destroy();
-                      resolve(false);
-                    });
-                    tlsSock.once('data', (d) => {
-                      const line = d.toString('utf-8').split('\r\n')[0];
-                      tlsSock.destroy();
-                      resolve(line.includes('204') || line.includes('200') || line.startsWith('HTTP/'));
+                      resolve(-1);
                     });
                     tlsSock.on('error', () => {
                       tlsSock.destroy();
-                      resolve(false);
+                      resolve(-1);
                     });
                   });
-                  req.on('error', () => resolve(false));
+                  req.on('error', () => resolve(-1));
                   req.on('timeout', () => {
                     req.destroy();
-                    resolve(false);
+                    resolve(-1);
                   });
                   req.end();
                 });
-                const delay = ok ? Math.max(1, Date.now() - start) : -1;
                 results[p.id] = delay;
                 onResult(p.id, delay);
               })
