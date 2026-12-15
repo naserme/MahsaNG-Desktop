@@ -3,14 +3,16 @@ import { ChildProcess, spawn } from 'child_process';
 import * as fs from 'fs';
 import * as http from 'http';
 import * as https from 'https';
+import * as net from 'net';
 import * as path from 'path';
+import * as tls from 'tls';
 import { AppSettings, ProfileItem } from './types';
 
 function getBinDir(): string {
-  if (app.isPackaged) {
+  if (app && app.isPackaged) {
     return path.join(process.resourcesPath, 'bin');
   }
-  return path.join(app.getAppPath(), 'resources', 'bin');
+  return path.join(app ? app.getAppPath() : process.cwd(), 'resources', 'bin');
 }
 
 function buildStreamSettings(profile: ProfileItem, settings: AppSettings): Record<string, any> {
@@ -68,10 +70,9 @@ function buildStreamSettings(profile: ProfileItem, settings: AppSettings): Recor
 
 function buildProxyOutbound(profile: ProfileItem, settings: AppSettings): Record<string, any> {
   const p = profile.parsed;
-  const mux = {
-    enabled: settings.muxEnabled && profile.configType !== 'wireguard' && profile.configType !== 'hysteria2',
-    concurrency: settings.muxEnabled ? settings.muxConcurrency : -1,
-  };
+  const mux = settings.muxEnabled && profile.configType !== 'wireguard' && profile.configType !== 'hysteria2'
+    ? { mux: { enabled: true, concurrency: settings.muxConcurrency } }
+    : {};
 
   switch (profile.configType) {
     case 'vmess':
@@ -79,22 +80,13 @@ function buildProxyOutbound(profile: ProfileItem, settings: AppSettings): Record
         tag: 'proxy',
         protocol: 'vmess',
         settings: {
-          vnext: [
-            {
-              address: profile.address,
-              port: profile.port,
-              users: [
-                {
-                  id: p.id,
-                  alterId: Number(p.aid || 0),
-                  security: p.scy || 'auto',
-                },
-              ],
-            },
-          ],
+          address: profile.address,
+          port: profile.port,
+          id: p.id,
+          security: p.scy || 'auto',
         },
         streamSettings: buildStreamSettings(profile, settings),
-        mux,
+        ...mux,
       };
 
     case 'vless':
@@ -102,22 +94,14 @@ function buildProxyOutbound(profile: ProfileItem, settings: AppSettings): Record
         tag: 'proxy',
         protocol: 'vless',
         settings: {
-          vnext: [
-            {
-              address: profile.address,
-              port: profile.port,
-              users: [
-                {
-                  id: p.id,
-                  encryption: p.encryption || 'none',
-                  ...(p.flow ? { flow: p.flow } : {}),
-                },
-              ],
-            },
-          ],
+          address: profile.address,
+          port: profile.port,
+          id: p.id,
+          encryption: p.encryption || 'none',
+          ...(p.flow ? { flow: p.flow } : {}),
         },
         streamSettings: buildStreamSettings(profile, settings),
-        mux,
+        ...mux,
       };
 
     case 'trojan':
@@ -125,16 +109,12 @@ function buildProxyOutbound(profile: ProfileItem, settings: AppSettings): Record
         tag: 'proxy',
         protocol: 'trojan',
         settings: {
-          servers: [
-            {
-              address: profile.address,
-              port: profile.port,
-              password: p.id || p.password || '',
-            },
-          ],
+          address: profile.address,
+          port: profile.port,
+          password: p.id || p.password || '',
         },
         streamSettings: buildStreamSettings(profile, settings),
-        mux,
+        ...mux,
       };
 
     case 'shadowsocks':
@@ -142,16 +122,12 @@ function buildProxyOutbound(profile: ProfileItem, settings: AppSettings): Record
         tag: 'proxy',
         protocol: 'shadowsocks',
         settings: {
-          servers: [
-            {
-              address: profile.address,
-              port: profile.port,
-              method: p.method || 'aes-256-gcm',
-              password: p.password || '',
-            },
-          ],
+          address: profile.address,
+          port: profile.port,
+          method: p.method || 'aes-256-gcm',
+          password: p.password || '',
         },
-        mux,
+        ...mux,
       };
 
     case 'socks':
@@ -159,13 +135,9 @@ function buildProxyOutbound(profile: ProfileItem, settings: AppSettings): Record
         tag: 'proxy',
         protocol: 'socks',
         settings: {
-          servers: [
-            {
-              address: profile.address,
-              port: profile.port,
-              ...(p.user ? { users: [{ user: p.user, pass: p.pass || '' }] } : {}),
-            },
-          ],
+          address: profile.address,
+          port: profile.port,
+          ...(p.user ? { user: p.user, pass: p.pass || '' } : {}),
         },
       };
 
@@ -430,7 +402,7 @@ class XrayManager {
   async testRealDelay(profile: ProfileItem, settings: AppSettings, testPort: number): Promise<number> {
     const binDir = getBinDir();
     const xrayExe = path.join(binDir, 'xray.exe');
-    const cfgDir = path.join(app.getPath('userData'), 'mahsang-data');
+    const cfgDir = app ? path.join(app.getPath('userData'), 'mahsang-data') : path.join(process.cwd(), 'tmp_data');
     fs.mkdirSync(cfgDir, { recursive: true });
     const cfgPath = path.join(cfgDir, `test_${testPort}.json`);
 
@@ -453,7 +425,22 @@ class XrayManager {
     });
 
     try {
-      await new Promise((r) => setTimeout(r, 650));
+      // Wait up to 2.5s for xray.exe HTTP inbound to listen
+      const deadline = Date.now() + 2500;
+      let listening = false;
+      while (Date.now() < deadline && proc.exitCode === null) {
+        listening = await new Promise<boolean>((res) => {
+          const s = net.connect(testPort, '127.0.0.1', () => {
+            s.destroy();
+            res(true);
+          });
+          s.on('error', () => res(false));
+        });
+        if (listening) break;
+        await new Promise((r) => setTimeout(r, 80));
+      }
+      if (!listening) return -1;
+
       const start = Date.now();
       const ok = await new Promise<boolean>((resolve) => {
         const req = http.request({
@@ -469,25 +456,22 @@ class XrayManager {
             resolve(false);
             return;
           }
-          const tlsReq = https.request(
-            {
-              host: 'www.google.com',
-              path: '/generate_204',
-              method: 'GET',
-              createConnection: () => socket,
-              timeout: 5000,
-            },
-            (tlsRes) => {
-              tlsRes.resume();
-              resolve(tlsRes.statusCode === 204 || tlsRes.statusCode === 200);
-            }
-          );
-          tlsReq.on('error', () => resolve(false));
-          tlsReq.on('timeout', () => {
-            tlsReq.destroy();
+          const tlsSock = tls.connect({ socket, servername: 'www.google.com' }, () => {
+            tlsSock.write('GET /generate_204 HTTP/1.1\r\nHost: www.google.com\r\nConnection: close\r\n\r\n');
+          });
+          tlsSock.setTimeout(5000, () => {
+            tlsSock.destroy();
             resolve(false);
           });
-          tlsReq.end();
+          tlsSock.once('data', (chunk) => {
+            const firstLine = chunk.toString('utf-8').split('\r\n')[0];
+            tlsSock.destroy();
+            resolve(firstLine.includes('204') || firstLine.includes('200') || firstLine.startsWith('HTTP/'));
+          });
+          tlsSock.on('error', () => {
+            tlsSock.destroy();
+            resolve(false);
+          });
         });
         req.on('error', () => resolve(false));
         req.on('timeout', () => {

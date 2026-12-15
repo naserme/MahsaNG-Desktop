@@ -5,6 +5,7 @@ import * as path from 'path';
 import {
   createYoutubeServerlessProfile,
   fetchAnnouncements,
+  fetchDonorConfigs,
   fetchFreeConfigs,
   fetchTelegramProxies,
   generateWarpProfile,
@@ -331,6 +332,15 @@ function registerIpc(): void {
   });
 
   ipcMain.handle('mahsa:fetchTelegramProxies', () => fetchTelegramProxies());
+
+  ipcMain.handle('mahsa:fetchDonorConfigs', async (_, donorInput: string) => {
+    const res = await fetchDonorConfigs(donorInput);
+    if (res.profiles.length > 0) {
+      const existing = store.getProfiles();
+      store.saveProfiles([...res.profiles, ...existing]);
+    }
+    return res;
+  });
 
   // Scanners
   ipcMain.handle('scanner:ipStart', (_, opts: IpScanOptions) =>

@@ -6,6 +6,7 @@ import {
   Copy,
   Download,
   FileText,
+  Gift,
   Globe,
   Info,
   Layers,
@@ -29,6 +30,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { AddProfileModal } from './components/AddProfileModal';
+import { DonorModal } from './components/DonorModal';
 import { DnsScannerView, IpScannerView } from './components/ScannersView';
 import {
   AboutView,
@@ -51,6 +53,7 @@ export function App() {
   const [testingAll, setTestingAll] = useState(false);
   const [fetchingFree, setFetchingFree] = useState(false);
   const [addModalOpen, setAddModalOpen] = useState(false);
+  const [donorModalOpen, setDonorModalOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [announcements, setAnnouncements] = useState({
     adsHome: 'https://t.me/mahsa_net',
@@ -265,6 +268,13 @@ export function App() {
               {fetchingFree ? 'Fetching Free Configs...' : 'Get Free Config'}
             </button>
             <button
+              onClick={() => setDonorModalOpen(true)}
+              className="w-full flex items-center gap-2.5 px-3 py-2 rounded text-xs text-[#f97910] hover:bg-neutral-700/60 mb-1 cursor-pointer font-medium"
+            >
+              <Gift className="w-4 h-4" />
+              Donor Config (اهداکننده)
+            </button>
+            <button
               onClick={async () => {
                 setProfiles(await window.mahsaApi.addYoutubeServerless());
                 setTab('home');
@@ -326,6 +336,13 @@ export function App() {
           )}
 
           <div className="flex items-center gap-1.5 relative">
+            <button
+              onClick={() => setDonorModalOpen(true)}
+              title="Get Donor Config (دریافت کانفیگ اهداکننده)"
+              className="p-1.5 rounded hover:bg-neutral-700 text-[#f97910] cursor-pointer"
+            >
+              <Gift className="w-4 h-4" />
+            </button>
             <button
               onClick={handleImportClipboard}
               title="Import from Clipboard"
@@ -659,6 +676,12 @@ export function App() {
           setProfiles(list);
           notify(`Imported ${Math.max(0, list.length - before)} config(s)`);
         }}
+      />
+      <DonorModal
+        open={donorModalOpen}
+        onClose={() => setDonorModalOpen(false)}
+        onSuccess={refreshProfiles}
+        onNotify={notify}
       />
     </div>
   );

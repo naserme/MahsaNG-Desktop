@@ -56,6 +56,10 @@ export const api = {
     wpayloadsize?: string;
   }): Promise<ProfileItem> => ipcRenderer.invoke('mahsa:generateWarp', opts),
   fetchTelegramProxies: (): Promise<any[]> => ipcRenderer.invoke('mahsa:fetchTelegramProxies'),
+  fetchDonorConfigs: (
+    donorInput: string
+  ): Promise<{ profiles: ProfileItem[]; source: string; error?: string }> =>
+    ipcRenderer.invoke('mahsa:fetchDonorConfigs', donorInput),
 
   // Scanners
   startIpScan: (opts: IpScanOptions): Promise<any[]> => ipcRenderer.invoke('scanner:ipStart', opts),

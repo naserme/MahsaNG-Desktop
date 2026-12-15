@@ -115,6 +115,9 @@ declare global {
       addYoutubeServerless: () => Promise<ProfileItem[]>;
       generateWarp: (opts: Record<string, any>) => Promise<ProfileItem>;
       fetchTelegramProxies: () => Promise<any[]>;
+      fetchDonorConfigs: (
+        donorInput: string
+      ) => Promise<{ profiles: ProfileItem[]; source: string; error?: string }>;
       startIpScan: (opts: Record<string, any>) => Promise<IpScanResult[]>;
       stopIpScan: () => Promise<void>;
       startDnsScan: (opts: Record<string, any>) => Promise<DnsScanResult[]>;

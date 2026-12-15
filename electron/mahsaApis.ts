@@ -352,3 +352,50 @@ export async function fetchTelegramProxies(): Promise<TelegramProxyItem[]> {
 
   return [];
 }
+
+export async function fetchDonorConfigs(donorInput: string): Promise<{
+  profiles: ProfileItem[];
+  source: string;
+  error?: string;
+}> {
+  const input = donorInput.trim();
+  if (!input) return { profiles: [], source: '', error: 'کد یا لینک اهداکننده خالی است' };
+
+  // 1. Direct share URIs or base64 config bundle
+  if (/^(vmess|vless|trojan|ss|socks|socks5|wireguard|hysteria2|hy2):\/\//i.test(input) || input.startsWith('{')) {
+    const parsed = parseBatchConfigs(input, 'donor-custom', 'Donor');
+    return { profiles: parsed, source: 'Direct Input' };
+  }
+
+  // 2. Direct URL (Donor subscription / GitHub raw)
+  if (/^https?:\/\//i.test(input)) {
+    const raw = await fetchText(input, 12000);
+    const label = new URL(input).hostname;
+    const parsed = parseBatchConfigs(raw, `donor-${label}`, `Donor: ${label}`);
+    return { profiles: parsed, source: label };
+  }
+
+  // 3. Donor Code lookup (MahsaServer public/API fallback)
+  const cleanCode = encodeURIComponent(input);
+  const candidateUrls = [
+    `https://www.mahsaserver.com/api/donor/${cleanCode}`,
+    `https://www.mahsaserver.com/sub/${cleanCode}`,
+  ];
+  for (const url of candidateUrls) {
+    try {
+      const raw = await fetchText(url, 8000);
+      const parsed = parseBatchConfigs(raw, `donor-${input}`, `Donor: ${input}`);
+      if (parsed.length > 0) {
+        return { profiles: parsed, source: `Donor ${input}` };
+      }
+    } catch {
+      // continue
+    }
+  }
+
+  return {
+    profiles: [],
+    source: input,
+    error: 'کد اهداکننده در API عمومی یافت نشد (احراز هویت اختصاصی MahsaServer در سورس اندروید بسته است). می‌توانید لینک سابسکریپشن اهداکننده یا متن کانفیگ‌ها را مستقیماً وارد کنید.',
+  };
+}
