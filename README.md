@@ -1,6 +1,6 @@
 # MahsaNG Desktop (Windows)
 
-Windows desktop client inspired by [GFW-knocker/MahsaNG](https://github.com/GFW-knocker/MahsaNG), built with Electron, React, TypeScript, Tailwind CSS, and Xray-core.
+Windows desktop client built by [naserme](https://github.com/naserme/MahsaNG-Desktop), inspired by [GFW-knocker/MahsaNG](https://github.com/GFW-knocker/MahsaNG), powered by Electron, React, TypeScript, Tailwind CSS, and Xray-core.
 
 ## Features
 - **Protocols:** VMess, VLESS, Trojan, Shadowsocks, SOCKS5, WireGuard, Hysteria2, and Custom Xray JSON

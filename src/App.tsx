@@ -221,7 +221,7 @@ export function App() {
                 Telegram
               </button>
               <button
-                onClick={() => window.mahsaApi.openExternal('https://github.com/GFW-knocker/MahsaNG')}
+                onClick={() => window.mahsaApi.openExternal('https://github.com/naserme/MahsaNG-Desktop')}
                 className="flex-1 text-[11px] py-1 rounded bg-neutral-700/60 text-neutral-300 hover:bg-neutral-700 cursor-pointer"
               >
                 GitHub

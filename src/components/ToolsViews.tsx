@@ -577,7 +577,9 @@ export const AboutView: React.FC<{ announcementTxt: string; announcementHtml: st
       <Shield className="w-12 h-12 text-[#f97910]" />
       <div>
         <h2 className="text-xl font-bold text-white">MahsaNG Desktop (v1.8.5)</h2>
-        <p className="text-xs text-neutral-400">Windows port of GFW-knocker/MahsaNG • Xray-core 26.12.15</p>
+        <p className="text-xs text-neutral-400">
+          Windows Desktop by Naser Moghbel (naserme) • Based on GFW-knocker/MahsaNG • Xray-core 26.12.15
+        </p>
       </div>
     </div>
     {announcementTxt && (
@@ -592,12 +594,18 @@ export const AboutView: React.FC<{ announcementTxt: string; announcementHtml: st
         dangerouslySetInnerHTML={{ __html: announcementHtml }}
       />
     )}
-    <div className="flex gap-3">
+    <div className="flex flex-wrap gap-3">
+      <button
+        onClick={() => window.mahsaApi.openExternal('https://github.com/naserme/MahsaNG-Desktop')}
+        className="px-4 py-2 rounded bg-[#009966] hover:bg-[#00b377] text-xs text-white font-medium cursor-pointer"
+      >
+        GitHub (Windows): naserme/MahsaNG-Desktop
+      </button>
       <button
         onClick={() => window.mahsaApi.openExternal('https://github.com/GFW-knocker/MahsaNG')}
         className="px-4 py-2 rounded bg-neutral-700 hover:bg-neutral-600 text-xs text-white cursor-pointer"
       >
-        GitHub: GFW-knocker/MahsaNG
+        GitHub (Android): GFW-knocker/MahsaNG
       </button>
       <button
         onClick={() => window.mahsaApi.openExternal('https://t.me/mahsa_net')}
