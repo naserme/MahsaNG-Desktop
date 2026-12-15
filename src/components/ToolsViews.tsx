@@ -451,7 +451,8 @@ export const GfwAndRoutingView: React.FC<{
               className="w-full bg-[#1e1e1e] border border-neutral-600 rounded px-2 py-1.5 text-sm text-white"
             >
               <option value="system">Auto Set Windows System Proxy</option>
-              <option value="manual">Manual (Local SOCKS/HTTP Only)</option>
+              <option value="manual">Proxy Only (Local SOCKS/HTTP)</option>
+              <option value="tun">TUN Mode (Full Device Wintun)</option>
             </select>
           </div>
           <div>
@@ -576,7 +577,7 @@ export const AboutView: React.FC<{ announcementTxt: string; announcementHtml: st
     <div className="bg-[#2B2B2B] p-4 rounded border border-neutral-700 flex items-center gap-4">
       <Shield className="w-12 h-12 text-[#f97910]" />
       <div>
-        <h2 className="text-xl font-bold text-white">MahsaNG Desktop (v1.9.0)</h2>
+        <h2 className="text-xl font-bold text-white">MahsaNG Desktop (v1.10.0)</h2>
         <p className="text-xs text-neutral-400">
           Windows Desktop by Naser Moghbel (naserme) • Based on GFW-knocker/MahsaNG • Xray-core 26.12.15
         </p>

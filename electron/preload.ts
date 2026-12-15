@@ -36,6 +36,8 @@ export const api = {
   connect: (profileId: string): Promise<{ ok: boolean; error?: string }> => ipcRenderer.invoke('vpn:connect', profileId),
   disconnect: (): Promise<void> => ipcRenderer.invoke('vpn:disconnect'),
   getVpnStatus: (): Promise<{ connected: boolean }> => ipcRenderer.invoke('vpn:status'),
+  isAdmin: (): Promise<boolean> => ipcRenderer.invoke('vpn:isAdmin'),
+  relaunchAdmin: (): Promise<void> => ipcRenderer.invoke('vpn:relaunchAdmin'),
 
   // Logs
   getLogs: (): Promise<string[]> => ipcRenderer.invoke('logs:get'),

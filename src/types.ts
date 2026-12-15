@@ -39,7 +39,7 @@ export interface SubscriptionItem {
 export interface AppSettings {
   theme: 'dark' | 'light';
   language: 'fa' | 'en';
-  proxyMode: 'system' | 'manual';
+  proxyMode: 'system' | 'manual' | 'tun';
   socksPort: number;
   httpPort: number;
   allowLan: boolean;
@@ -108,6 +108,8 @@ declare global {
       connect: (profileId: string) => Promise<{ ok: boolean; error?: string }>;
       disconnect: () => Promise<void>;
       getVpnStatus: () => Promise<{ connected: boolean }>;
+      isAdmin: () => Promise<boolean>;
+      relaunchAdmin: () => Promise<void>;
       getLogs: () => Promise<string[]>;
       clearLogs: () => Promise<void>;
       fetchFreeConfigs: () => Promise<{ profiles: ProfileItem[]; sources: string[] }>;

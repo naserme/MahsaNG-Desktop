@@ -14,7 +14,12 @@ import { runDnsScanner, runIpScanner, stopDnsScan, stopIpScan } from './scanners
 import { store } from './store';
 import { AppSettings, DnsScanOptions, IpScanOptions, ProfileItem, SubscriptionItem } from './types';
 import { parseBatchConfigs } from './uriParser';
-import { disableWindowsSystemProxy, enableWindowsSystemProxy } from './windowsProxy';
+import {
+  disableWindowsSystemProxy,
+  enableWindowsSystemProxy,
+  isAdministrator,
+  relaunchAsAdmin,
+} from './windowsProxy';
 import { xrayManager } from './xrayManager';
 
 let mainWindow: BrowserWindow | null = null;
@@ -260,7 +265,26 @@ function registerIpc(): void {
 
   // Settings
   ipcMain.handle('settings:get', () => store.getSettings());
-  ipcMain.handle('settings:save', (_, patch: Partial<AppSettings>) => store.saveSettings(patch));
+  ipcMain.handle('settings:save', async (_, patch: Partial<AppSettings>) => {
+    const prev = store.getSettings();
+    const next = store.saveSettings(patch);
+    if (patch.proxyMode && patch.proxyMode !== prev.proxyMode && xrayManager.isRunning()) {
+      if (patch.proxyMode === 'tun' || prev.proxyMode === 'tun') {
+        // Switching to/from TUN requires restarting core
+        const sel = store.getProfiles().find((p) => p.id === next.selectedProfileId);
+        if (sel) {
+          await xrayManager.stop();
+          await disableWindowsSystemProxy();
+          await xrayManager.start(sel, next).catch(() => {});
+        }
+      } else if (patch.proxyMode === 'system' && next.httpPort > 0) {
+        await enableWindowsSystemProxy(next.httpPort);
+      } else if (patch.proxyMode === 'manual') {
+        await disableWindowsSystemProxy();
+      }
+    }
+    return next;
+  });
 
   // VPN
   ipcMain.handle('vpn:connect', async (_, profileId: string) => {
@@ -273,6 +297,8 @@ function registerIpc(): void {
       await xrayManager.start(profile, settings);
       if (settings.proxyMode === 'system' && settings.httpPort > 0) {
         await enableWindowsSystemProxy(settings.httpPort);
+      } else {
+        await disableWindowsSystemProxy();
       }
       return { ok: true };
     } catch (err: any) {
@@ -286,6 +312,12 @@ function registerIpc(): void {
   });
 
   ipcMain.handle('vpn:status', () => ({ connected: xrayManager.isRunning() }));
+  ipcMain.handle('vpn:isAdmin', () => isAdministrator());
+  ipcMain.handle('vpn:relaunchAdmin', () => {
+    isQuitting = true;
+    relaunchAsAdmin(app.getAppPath(), app.isPackaged);
+    app.quit();
+  });
 
   // Logs
   ipcMain.handle('logs:get', () => xrayManager.getLogs());

@@ -7,6 +7,12 @@ import * as net from 'net';
 import * as path from 'path';
 import * as tls from 'tls';
 import { AppSettings, ProfileItem } from './types';
+import {
+  cleanupTunRoutes,
+  getDefaultPhysicalInterface,
+  isAdministrator,
+  setupTunInterface,
+} from './windowsProxy';
 
 function getBinDir(): string {
   if (app && app.isPackaged) {
@@ -207,7 +213,12 @@ function buildProxyOutbound(profile: ProfileItem, settings: AppSettings): Record
   }
 }
 
-export function generateXrayConfig(profile: ProfileItem, settings: AppSettings, overridePorts?: { socks: number; http: number }): Record<string, any> {
+export function generateXrayConfig(
+  profile: ProfileItem,
+  settings: AppSettings,
+  overridePorts?: { socks: number; http: number },
+  tunPhysAlias?: string
+): Record<string, any> {
   if (profile.configType === 'custom' && profile.customJson) {
     try {
       const custom = JSON.parse(profile.customJson);
@@ -224,9 +235,19 @@ export function generateXrayConfig(profile: ProfileItem, settings: AppSettings, 
   const httpPort = overridePorts ? overridePorts.http : settings.httpPort;
   const listen = settings.allowLan && !overridePorts ? '0.0.0.0' : '127.0.0.1';
 
+  const proxyOut = buildProxyOutbound(profile, settings);
+  if (tunPhysAlias && !overridePorts) {
+    proxyOut.streamSettings = proxyOut.streamSettings || {};
+    proxyOut.streamSettings.sockopt = { ...(proxyOut.streamSettings.sockopt || {}), interface: tunPhysAlias };
+  }
+
+  const directOut: Record<string, any> = tunPhysAlias && !overridePorts
+    ? { tag: 'direct', protocol: 'freedom', streamSettings: { sockopt: { interface: tunPhysAlias } } }
+    : { tag: 'direct', protocol: 'freedom' };
+
   const outbounds: Record<string, any>[] = [
-    buildProxyOutbound(profile, settings),
-    { tag: 'direct', protocol: 'freedom' },
+    proxyOut,
+    directOut,
     { tag: 'block', protocol: 'blackhole' },
   ];
 
@@ -301,6 +322,23 @@ export function generateXrayConfig(profile: ProfileItem, settings: AppSettings, 
     });
   }
 
+  if (settings.proxyMode === 'tun' && !overridePorts) {
+    inbounds.push({
+      tag: 'tun-in',
+      port: 0,
+      protocol: 'tun',
+      settings: {
+        name: 'MahsaTUN',
+        MTU: 1500,
+        userLevel: 0,
+      },
+      sniffing: {
+        enabled: true,
+        destOverride: settings.fakeDnsEnabled ? ['http', 'tls', 'quic', 'fakedns'] : ['http', 'tls', 'quic'],
+      },
+    });
+  }
+
   const config: Record<string, any> = {
     log: { loglevel: 'warning' },
     inbounds,
@@ -361,13 +399,23 @@ class XrayManager {
       throw new Error(`xray.exe not found at ${xrayExe}`);
     }
 
+    let phys: Awaited<ReturnType<typeof getDefaultPhysicalInterface>> = null;
+    if (settings.proxyMode === 'tun') {
+      const admin = await isAdministrator();
+      if (!admin) {
+        throw new Error('TUN_NEEDS_ADMIN');
+      }
+      phys = await getDefaultPhysicalInterface();
+      this.pushLog(`[MahsaNG] TUN mode physical interface: ${phys?.alias || 'auto'} (gw ${phys?.gateway || '-'})`);
+    }
+
     const cfgDir = path.join(app.getPath('userData'), 'mahsang-data');
     fs.mkdirSync(cfgDir, { recursive: true });
     const cfgPath = path.join(cfgDir, 'running_config.json');
-    const config = generateXrayConfig(profile, settings);
+    const config = generateXrayConfig(profile, settings, undefined, phys?.alias);
     fs.writeFileSync(cfgPath, JSON.stringify(config, null, 2), 'utf-8');
 
-    this.pushLog(`[MahsaNG] Starting Xray-core for "${profile.remarks}" (${profile.configType.toUpperCase()})...`);
+    this.pushLog(`[MahsaNG] Starting Xray-core for "${profile.remarks}" (${profile.configType.toUpperCase()}) [${settings.proxyMode.toUpperCase()}]...`);
     this.proc = spawn(xrayExe, ['run', '-c', cfgPath], {
       cwd: binDir,
       windowsHide: true,
@@ -379,6 +427,7 @@ class XrayManager {
     this.proc.on('exit', (code) => {
       this.pushLog(`[MahsaNG] Xray-core exited with code ${code}`);
       this.proc = null;
+      cleanupTunRoutes().catch(() => {});
       this.onStatusCb?.(false);
     });
 
@@ -386,6 +435,17 @@ class XrayManager {
     if (!this.proc) {
       throw new Error('Xray-core failed to start. Check Logs for details.');
     }
+
+    if (settings.proxyMode === 'tun') {
+      try {
+        await setupTunInterface('MahsaTUN', profile.address, phys);
+        this.pushLog('[MahsaNG] MahsaTUN adapter configured (172.19.0.1/30)');
+      } catch (err) {
+        await this.stop();
+        throw err;
+      }
+    }
+
     this.onStatusCb?.(true);
   }
 
@@ -396,6 +456,7 @@ class XrayManager {
       p.kill('SIGTERM');
       await new Promise((r) => setTimeout(r, 250));
       if (!p.killed) p.kill('SIGKILL');
+      await cleanupTunRoutes();
       this.onStatusCb?.(false);
     }
   }

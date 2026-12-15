@@ -1,6 +1,6 @@
 {
   "name": "mahsang-desktop",
-  "version": "1.9.0",
+  "version": "1.10.0",
   "description": "MahsaNG Windows Desktop Client — V2ray/Xray VPN with IP & DNS Scanners, Free Config APIs, TLS Fragment, and WARP",
   "main": "dist-electron/main.js",
   "scripts": {

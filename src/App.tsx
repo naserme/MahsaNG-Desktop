@@ -54,6 +54,7 @@ export function App() {
   const [fetchingFree, setFetchingFree] = useState(false);
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [donorModalOpen, setDonorModalOpen] = useState(false);
+  const [needsAdminPrompt, setNeedsAdminPrompt] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [announcements, setAnnouncements] = useState({
     adsHome: 'https://t.me/mahsa_net',
@@ -131,11 +132,15 @@ export function App() {
       return;
     }
     setConnecting(true);
+    setNeedsAdminPrompt(false);
     try {
       const res = await window.mahsaApi.connect(selectedProfile.id);
       if (res.ok) {
         setConnected(true);
         notify(`Connected to ${selectedProfile.remarks}`);
+      } else if (res.error === 'TUN_NEEDS_ADMIN') {
+        setNeedsAdminPrompt(true);
+        notify('TUN mode requires Administrator privileges');
       } else {
         notify(`Connection failed: ${res.error}`);
       }
@@ -596,12 +601,18 @@ export function App() {
                 </select>
               </div>
 
-              {/* Bottom Status Bar + Iconic FAB */}
-              <div className="bg-[#161616] border-t border-neutral-800 px-4 py-2.5 flex items-center justify-between shrink-0">
-                <div className="text-xs">
-                  <div className={connected ? 'text-[#009966] font-semibold' : 'text-neutral-400'}>
+              {/* Bottom Status Bar + Mode Switcher (Proxy / System Proxy / TUN) + Iconic FAB */}
+              <div className="bg-[#161616] border-t border-neutral-800 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 shrink-0">
+                <div className="text-xs min-w-0">
+                  <div className={connected ? 'text-[#009966] font-semibold truncate' : 'text-neutral-400'}>
                     {connected
-                      ? `Connected — ${selectedProfile?.remarks || 'Active'} (SOCKS :${settings?.socksPort} / HTTP :${settings?.httpPort})`
+                      ? `Connected — ${selectedProfile?.remarks || 'Active'} (${
+                          settings?.proxyMode === 'tun'
+                            ? 'TUN: MahsaTUN'
+                            : settings?.proxyMode === 'system'
+                            ? `System Proxy :${settings?.httpPort}`
+                            : `Proxy :${settings?.socksPort}/:${settings?.httpPort}`
+                        })`
                       : 'Not connected'}
                   </div>
                   {connected && selectedProfile && (
@@ -613,18 +624,60 @@ export function App() {
                       {selectedProfile.delay && selectedProfile.delay > 0 ? ` (${selectedProfile.delay} ms)` : ''}
                     </button>
                   )}
+                  {needsAdminPrompt && (
+                    <button
+                      onClick={() => window.mahsaApi.relaunchAdmin()}
+                      className="mt-1 text-[11px] px-2 py-0.5 rounded bg-[#f97910] text-white font-medium hover:bg-orange-500 cursor-pointer"
+                    >
+                      Restart as Administrator for TUN (اجرای با دسترسی ادمین)
+                    </button>
+                  )}
                 </div>
 
-                <button
-                  onClick={toggleConnect}
-                  disabled={connecting}
-                  title={connected ? 'Disconnect' : 'Connect'}
-                  className={`w-12 h-12 rounded-full flex items-center justify-center shadow-lg transition transform active:scale-95 cursor-pointer ${
-                    connected ? 'bg-[#f97910] hover:bg-orange-500' : 'bg-[#9C9C9C] hover:bg-neutral-400'
-                  } text-white`}
-                >
-                  <Power className={`w-6 h-6 ${connecting ? 'animate-pulse' : ''}`} />
-                </button>
+                <div className="flex items-center gap-3 shrink-0">
+                  {/* 3-Way Mode Selector on Main Screen */}
+                  {settings && (
+                    <div className="flex items-center bg-[#252525] border border-neutral-700 rounded-md p-0.5 text-[11px]">
+                      {(
+                        [
+                          { id: 'manual', label: 'Proxy' },
+                          { id: 'system', label: 'System Proxy' },
+                          { id: 'tun', label: 'TUN' },
+                        ] as const
+                      ).map((m) => (
+                        <button
+                          key={m.id}
+                          onClick={async () => {
+                            setNeedsAdminPrompt(false);
+                            if (m.id === 'tun') {
+                              const admin = await window.mahsaApi.isAdmin();
+                              if (!admin) setNeedsAdminPrompt(true);
+                            }
+                            await updateSettings({ proxyMode: m.id });
+                          }}
+                          className={`px-2.5 py-1 rounded transition cursor-pointer font-medium ${
+                            settings.proxyMode === m.id
+                              ? 'bg-[#009966] text-white shadow'
+                              : 'text-neutral-400 hover:text-white'
+                          }`}
+                        >
+                          {m.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  <button
+                    onClick={toggleConnect}
+                    disabled={connecting}
+                    title={connected ? 'Disconnect' : 'Connect'}
+                    className={`w-12 h-12 rounded-full flex items-center justify-center shadow-lg transition transform active:scale-95 cursor-pointer ${
+                      connected ? 'bg-[#f97910] hover:bg-orange-500' : 'bg-[#9C9C9C] hover:bg-neutral-400'
+                    } text-white`}
+                  >
+                    <Power className={`w-6 h-6 ${connecting ? 'animate-pulse' : ''}`} />
+                  </button>
+                </div>
               </div>
             </div>
           )}

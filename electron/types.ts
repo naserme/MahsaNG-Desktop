@@ -36,7 +36,7 @@ export interface SubscriptionItem {
 export interface AppSettings {
   theme: 'dark' | 'light';
   language: 'fa' | 'en';
-  proxyMode: 'system' | 'manual';
+  proxyMode: 'system' | 'manual' | 'tun';
   socksPort: number;
   httpPort: number;
   allowLan: boolean;

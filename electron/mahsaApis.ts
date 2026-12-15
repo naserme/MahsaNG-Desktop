@@ -8,7 +8,7 @@ function fetchText(url: string, timeoutMs = 12000): Promise<string> {
     const req = https.get(
       url,
       {
-        headers: { 'User-Agent': 'MahsaNG-Desktop/1.9.0' },
+        headers: { 'User-Agent': 'MahsaNG-Desktop/1.10.0' },
         timeout: timeoutMs,
       },
       (res) => {
